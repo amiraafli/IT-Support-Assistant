@@ -10,5 +10,5 @@ from app.rag import get_retriever
 retriever = get_retriever()
 print("Tickets dans ChromaDB :", retriever.count())
 
-for m in retriever.search("I cannot connect to the VPN", top_k=5):
-    print(f"{m.ticket_id:>6} | {m.similarity:.4f} | {m.category:<18} | {m.title}")
+for m in retriever.search("I forgot my password", top_k=5):
+    print(f"{m.ticket_id:>6} | {m.similarity:.4f} | {m.category:<18} | {m.title} | {m.solution}")

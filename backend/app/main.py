@@ -13,6 +13,14 @@ from fastapi import FastAPI
 from starlette.requests import Request
 from starlette.responses import Response
 from pydantic_ai.ui.ag_ui import AGUIAdapter
+from uuid import uuid4
+
+from ag_ui.core import (
+    RunFinishedEvent,
+    TextMessageStartEvent,
+    TextMessageContentEvent,
+    TextMessageEndEvent,
+)
 
 from app.agent import SupportDeps, support_agent
 from app.config import settings
@@ -21,6 +29,81 @@ from app.rag import get_retriever
 # API native d'Ollama (l'API compatible OpenAI ne permet pas de régler keep_alive)
 OLLAMA_NATIVE_URL = settings.ollama_base_url.removesuffix("/").removesuffix("/v1")
 KEEP_WARM_EVERY_S = 240
+
+
+
+class SupportAGUIAdapter(AGUIAdapter):
+    """Adaptateur AG-UI qui remplace les réponses non pertinentes ou ambiguës."""
+
+    support_deps: SupportDeps | None = None
+
+    async def transform_stream(
+        self,
+        stream,
+        on_complete=None,
+        on_cancel=None,
+    ):
+        replacement_sent = False
+
+        async for event in super().transform_stream(
+            stream,
+            on_complete=on_complete,
+            on_cancel=on_cancel,
+        ):
+            deps = self.support_deps
+
+            replace_response = (
+                deps is not None
+                and (deps.needs_clarification or deps.force_fallback)
+            )
+
+            # Bloquer les fragments de texte générés par le LLM.
+            if replace_response and isinstance(
+                event,
+                (
+                    TextMessageStartEvent,
+                    TextMessageContentEvent,
+                    TextMessageEndEvent,
+                ),
+            ):
+                continue
+
+            # Envoyer la réponse déterministe avant RUN_FINISHED.
+            if (
+                replace_response
+                and isinstance(event, RunFinishedEvent)
+                and not replacement_sent
+            ):
+                if deps.needs_clarification:
+                    message = (
+                        deps.clarification_message
+                        or "Could you clarify which application or service is affected?"
+                    )
+                else:
+                    message = "Further investigation is required."
+
+                message_id = str(uuid4())
+
+                yield TextMessageStartEvent(
+                    messageId=message_id,
+                    role="assistant",
+                )
+                yield TextMessageContentEvent(
+                    messageId=message_id,
+                    delta=message,
+                )
+                yield TextMessageEndEvent(
+                    messageId=message_id,
+                )
+
+                replacement_sent = True
+
+            yield event
+
+
+
+def create_support_deps() -> SupportDeps:
+    return SupportDeps(retriever=get_retriever())
 
 
 async def keep_model_warm() -> None:
@@ -42,8 +125,8 @@ async def warm_up_pipeline() -> None:
     try:
         t = time.perf_counter()
         await support_agent.run(
-            "Je n'arrive pas à me connecter au VPN.",
-            deps=SupportDeps(retriever=get_retriever()),
+            "I cannot connect to the VPN.",
+            deps=create_support_deps(),
         )
         print(f"[startup] Pipeline préchauffé en {time.perf_counter() - t:.0f}s", flush=True)
     except Exception as exc:  # le serveur doit démarrer même si Ollama est indisponible
@@ -70,8 +153,21 @@ def health() -> dict:
     return {"status": "ok", "tickets": get_retriever().count(), "llm": settings.llm_model}
 
 
+
 @app.post("/")
 async def run_agent(request: Request) -> Response:
-    """Endpoint AG-UI : c'est cette URL que CopilotKit appelle (HttpAgent)."""
-    deps = SupportDeps(retriever=get_retriever())
-    return await AGUIAdapter.dispatch_request(request, agent=support_agent, deps=deps)
+    """Endpoint AG-UI personnalisé pour CopilotKit."""
+    deps = create_support_deps()
+
+    adapter = await SupportAGUIAdapter.from_request(
+        request,
+        agent=support_agent,
+    )
+
+    # Transmettre les mêmes dépendances au flux AG-UI.
+    adapter.support_deps = deps
+
+    events = adapter.run_stream(deps=deps)
+
+    return adapter.streaming_response(events)
+

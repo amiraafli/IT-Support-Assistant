@@ -68,13 +68,46 @@ function IntakeScreen({ input }: { input?: React.ReactElement }) {
 }
 
 /** Masque les messages techniques de l'agent sans texte (ex. déclenchement de la recherche). */
+// function hideEmptyAssistantMessages<T extends { role: string }>(messages: T[]): T[] {
+//   return messages.filter((m) => {
+//     if (m.role !== "assistant") return true;
+//     const content = (m as { content?: unknown }).content;
+//     return typeof content === "string" ? content.trim().length > 0 : Boolean(content);
+//   });
+// }
+
 function hideEmptyAssistantMessages<T extends { role: string }>(messages: T[]): T[] {
-  return messages.filter((m) => {
-    if (m.role !== "assistant") return true;
+  console.group("[FRONTEND] transformMessages");
+
+  console.log("Nombre de messages reçus :", messages.length);
+
+  messages.forEach((m, index) => {
     const content = (m as { content?: unknown }).content;
-    return typeof content === "string" ? content.trim().length > 0 : Boolean(content);
+
+    console.log(`Message ${index + 1}:`, {
+      role: m.role,
+      content,
+      contentType: typeof content,
+    });
   });
+
+  const filtered = messages.filter((m) => {
+    if (m.role !== "assistant") return true;
+
+    const content = (m as { content?: unknown }).content;
+
+    return typeof content === "string"
+      ? content.trim().length > 0
+      : Boolean(content);
+  });
+
+  console.log("Nombre de messages après filtrage :", filtered.length);
+
+  console.groupEnd();
+
+  return filtered;
 }
+
 
 /** Bouton d'envoi textuel ; devient « Arrêter » pendant la rédaction d'une réponse. */
 function SendButton({ children: _icon, ...props }: React.ButtonHTMLAttributes<HTMLButtonElement>) {

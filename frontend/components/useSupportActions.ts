@@ -16,14 +16,37 @@ export function useSupportActions() {
     agent.threadId = crypto.randomUUID();
   }, [agent]);
 
+  
   const ask = useCallback(
     async (message: string) => {
       if (agent.isRunning) return;
-      agent.addMessage({ id: crypto.randomUUID(), role: "user", content: message });
-      await copilotkit.runAgent({ agent });
+
+      console.group("[FRONTEND] Envoi du message");
+
+      console.log("Message utilisateur :", message);
+
+      agent.addMessage({
+        id: crypto.randomUUID(),
+        role: "user",
+        content: message,
+      });
+
+      console.log("Messages avant runAgent :", agent.messages);
+
+      try {
+        await copilotkit.runAgent({ agent });
+
+        console.log("runAgent terminé");
+        console.log("Messages après runAgent :", agent.messages);
+      } catch (error) {
+        console.error("Erreur runAgent :", error);
+      } finally {
+        console.groupEnd();
+      }
     },
     [agent, copilotkit],
   );
+
 
   return { newConversation, ask, isRunning: agent.isRunning };
 }

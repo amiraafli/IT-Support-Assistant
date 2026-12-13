@@ -17,6 +17,7 @@ from pydantic_ai.ui.ag_ui import AGUIAdapter
 from app.agent import SupportDeps, support_agent
 from app.config import settings
 from app.rag import get_retriever
+from app.storage import router as storage_router
 
 # API native d'Ollama (l'API compatible OpenAI ne permet pas de régler keep_alive)
 OLLAMA_NATIVE_URL = settings.ollama_base_url.removesuffix("/").removesuffix("/v1")
@@ -63,6 +64,8 @@ async def lifespan(_: FastAPI):
 
 
 app = FastAPI(title="IT Support Agent", lifespan=lifespan)
+
+app.include_router(storage_router)
 
 
 @app.get("/health")

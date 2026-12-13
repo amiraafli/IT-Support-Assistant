@@ -8,3 +8,7 @@ pydantic-ai-slim[ag-ui,openai]>=2,<3
 fastapi
 uvicorn[standard]
 python-dotenv
+# --- Azure Blob Storage ---
+azure-storage-blob
+azure-identity
+python-multipart

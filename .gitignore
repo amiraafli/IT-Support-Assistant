@@ -23,3 +23,6 @@ next-env.d.ts
 
 # Jupyter
 .ipynb_checkpoints/
+
+frontend/package-lock.json.backup
+frontend/package.json.backup

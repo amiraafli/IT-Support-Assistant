@@ -93,3 +93,84 @@ Choix faits pour le CPU : un seul appel de rédaction (la recherche est faite pa
 et non par un appel d'outil du LLM), contexte réduit, modèle maintenu en mémoire et
 préchauffé au démarrage. Le modèle d'embeddings `all-MiniLM-L6-v2` étant anglophone,
 les demandes en français sont d'abord reformulées en anglais.
+
+
+---
+
+## Intégration Cloud — Azure Blob Storage
+
+L'application intègre une architecture hybride associant
+un pipeline RAG exécuté localement et un service de stockage
+de fichiers dans le Cloud Microsoft Azure.
+
+### Fonctionnalités
+
+- Ajout de pièces jointes depuis l'interface utilisateur.
+- Stockage des fichiers dans Azure Blob Storage.
+- Formats acceptés : PNG, JPG, JPEG, PDF, TXT et LOG.
+- Taille maximale : 10 Mo par fichier.
+- Génération d'identifiants uniques (UUID).
+- Validation des fichiers et gestion des erreurs.
+- Authentification sécurisée sans clé secrète dans le code.
+
+### Technologies utilisées
+
+- Microsoft Azure Blob Storage
+- Microsoft Entra ID
+- IAM / RBAC
+- Azure CLI
+- Azure Storage Blob SDK
+- Azure Identity
+- FastAPI
+- Next.js
+
+### Configuration Azure
+
+- Groupe de ressources : rg-it-support
+- Compte de stockage : itsupportesgi2026
+- Conteneur privé : incident-attachments
+- Région : Belgium Central
+- Performance : Standard
+- Redondance : LRS
+- Niveau d'accès : Hot
+
+### Authentification
+
+Installer Azure CLI puis se connecter avec un compte
+Microsoft autorisé :
+
+```bash
+az login
+```
+
+Chaque membre de l'équipe doit disposer du rôle
+Storage Blob Data Contributor sur le conteneur Azure.
+
+Les dépendances Python nécessaires sont disponibles
+dans backend/requirements.txt.
+
+### Tests
+
+Depuis le dossier backend, avec l'environnement
+virtuel activé :
+
+```bash
+python -m scripts.test_azure
+python -m scripts.test_attachment
+```
+
+Les tests permettent de vérifier la connexion à Azure,
+l'envoi de fichiers et le fonctionnement de l'endpoint
+POST /attachments.
+
+### Résultats
+
+- Connexion Python à Azure : validée.
+- Envoi de fichiers via FastAPI : HTTP 201.
+- Envoi de fichiers depuis Next.js : validé.
+- Présence effective des fichiers dans Azure : vérifiée.
+- Fonctionnement du pipeline RAG : préservé.
+
+Les pièces jointes sont stockées dans le Cloud.
+Leur analyse automatique par le RAG constitue une
+perspective d'évolution du projet.

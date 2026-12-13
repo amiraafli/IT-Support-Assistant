@@ -3,6 +3,7 @@
 import { CopilotChat } from "@copilotkit/react-core/v2";
 import { TOPICS } from "../lib/topics";
 import { TOPIC_ICONS } from "./Icons";
+import { AttachmentUpload } from "./AttachmentUpload";
 import { AGENT_ID, useSupportActions } from "./useSupportActions";
 
 const LABELS = {
@@ -35,6 +36,7 @@ function IntakeScreen({ input }: { input?: React.ReactElement }) {
             équipement concerné.
           </p>
           <div className="intake-input">{input}</div>
+          <AttachmentUpload />
         </div>
       </section>
 
